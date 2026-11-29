@@ -3,9 +3,14 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [ main ]
+  workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
 
 jobs:
   build-and-deploy:
@@ -18,23 +23,23 @@ jobs:
           node-version: 20
           cache: npm
 
-      - name: Install Dependencies
+      - name: Install dependencies
         run: npm ci
 
+      - name: Type-check
+        run: npm run type-check
+
+      # Everything passed here is compiled into the public JS bundle, so only
+      # non-secret settings belong in this block. Gateway URLs default to the
+      # public GalaChain gateways (src/config/network.ts).
       - name: Build
         env:
-          VITE_MAINNET_GATEWAY_TOKEN_API: ${{ secrets.VITE_MAINNET_GATEWAY_TOKEN_API }}
-          VITE_TESTNET_GATEWAY_TOKEN_API: ${{ secrets.VITE_TESTNET_GATEWAY_TOKEN_API }}
-          VITE_MAINNET_GATEWAY_PUBLIC_KEY_API: ${{ secrets.VITE_MAINNET_GATEWAY_PUBLIC_KEY_API }}
-          VITE_TESTNET_GATEWAY_PUBLIC_KEY_API: ${{ secrets.VITE_TESTNET_GATEWAY_PUBLIC_KEY_API }}
-          VITE_GALASWAP_API: ${{ secrets.VITE_GALASWAP_API }}
-          VITE_FAUCET_MULTIPLIER: ${{ secrets.VITE_FAUCET_MULTIPLIER }}
-          VITE_FAUCET_ADMIN_PRIVATE_KEY: ${{ secrets.VITE_FAUCET_ADMIN_PRIVATE_KEY }}
-          VITE_FAUCET_ADMIN_PUBLIC_KEY: ${{ secrets.VITE_FAUCET_ADMIN_PUBLIC_KEY }}
+          VITE_FAUCET_MULTIPLIER: ${{ vars.VITE_FAUCET_MULTIPLIER || secrets.VITE_FAUCET_MULTIPLIER }}
+          VITE_ENABLE_BURN: ${{ vars.VITE_ENABLE_BURN }}
         run: npm run build
 
       - name: Deploy
-        uses: peaceiris/actions-gh-pages@v3
+        uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./dist

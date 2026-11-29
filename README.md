@@ -1,65 +1,62 @@
 # Gala Faucet
 
-A lightweight application that allows users to burn GALA tokens on mainnet in order to receive GALA tokens on testnet.
+A small, static Vue app for GalaChain GALA holders. With a browser wallet (MetaMask) you can:
 
-## Project Structure
+- see your GALA balance on **mainnet** and **testnet**, including locked amounts
+- **transfer** mainnet GALA to any GalaChain address (`0x…`, `eth|…`, `client|…`)
+- **burn** mainnet GALA for testnet GALA, when the faucet is enabled (off by default; see below)
 
-This project consists of a single frontend application built with Vue.js and Vite.
+Everything is signed in your wallet and sent straight to the public GalaChain gateways. There is no backend.
 
-## Prerequisites
+Live: https://jehosephat.github.io/gala-faucet/
 
-- Node.js (v14 or later)
-- npm or yarn
-- Git
+## Development
 
-## Setup and Installation
+Requires Node 20+.
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/jehosephat/gala-faucet.git
-   cd gala-faucet
-   ```
+```bash
+npm install
+npm run dev          # http://localhost:3000/gala-faucet/
+npm run type-check
+npm run build        # outputs dist/
+```
 
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
+## Configuration
 
-3. Create a `.env` file in the `gala-faucet-frontend` directory with the following content:
-   ```
-   VITE_MAINNET_GATEWAY_TOKEN_API=<gateway where mainnet token transactions are sent (burning)>
-   VITE_TESTNET_GATEWAY_TOKEN_API=<gateway where testnet token transactions are sent (minting)>
-   VITE_MAINNET_GATEWAY_PUBLIC_KEY_API=<gateway for mainnet public key contract>
-   VITE_TESTNET_GATEWAY_PUBLIC_KEY_API=<gateway for testnet public key contract>
-   VITE_GALASWAP_API=<GalaSwap API endpoint>
-   VITE_FAUCET_MULTIPLIER=<multiplier for the faucet (10 = 1:10)>
-   VITE_FAUCET_ADMIN_PRIVATE_KEY=<private key of the faucet admin>
-   VITE_FAUCET_ADMIN_PUBLIC_KEY=<public key of the faucet admin> needed for DER signatures
-   ```
-   Replace the placeholders with your actual values.
+All settings are optional and go in a `.env` file. Anything prefixed with `VITE_` is compiled into the
+**public** JavaScript bundle, so never put a private key or other secret here.
 
-4. Start the frontend development server:
-   ```bash
-   npm run dev
-   ```
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `VITE_MAINNET_GATEWAY_TOKEN_API` | `https://gateway-mainnet.galachain.com/api/asset/token-contract` | Mainnet token contract |
+| `VITE_TESTNET_GATEWAY_TOKEN_API` | `https://gateway-testnet.galachain.com/api/asset/token-contract` | Testnet token contract |
+| `VITE_FAUCET_MULTIPLIER` | `1` | Testnet GALA shown per mainnet GALA burned |
+| `VITE_ENABLE_BURN` | off | Set to `true` to show the burn form |
 
-## Usage
+### About the burn faucet
 
-1. Open your browser and navigate to `http://localhost:3000` (or the port specified by Vite).
-2. Connect your wallet using the "Connect Wallet" button.
-3. Once connected, you'll see your GALA balance on both mainnet and testnet.
-4. Enter the amount of GALA tokens you want to burn on mainnet.
-5. Click "Burn GALA" to initiate the transaction.
-6. Once the transaction is confirmed, you'll receive an amount of GALA tokens on the testnet equal to the amount of GALA tokens you burned on mainnet times the multiplier set in the .env file.
+The burn form only burns mainnet GALA. Minting the matching testnet GALA has to happen somewhere trusted, such as a
+backend that watches for burns with a `testnet-faucet-burn-` unique key. It must never happen in this browser app,
+because that would put the minting key in the public bundle. Leave `VITE_ENABLE_BURN` off unless that minting process
+is running, or users will burn GALA and get nothing back.
 
-## Modifying the Application
+## Deployment
 
-- The main application component is in `src/App.vue`.
-- Individual components are located in `src/components/`:
-  - `WalletConnect.vue`: Handles wallet connection
-  - `Balance.vue`: Displays GALA balance information for mainnet and testnet
-  - `BurnGala.vue`: Handles the burning and minting process
-- Environment variables are defined in the `.env` file and typed in `src/env.d.ts`.
-- The Vite configuration is in `vite.config.js`.
-- Blank
+Every push to `main` runs `.github/workflows/deploy.yml`. It type-checks, builds and publishes `dist/` to the
+`gh-pages` branch. To set the multiplier and burn toggle, use repository **variables** (Settings → Secrets and
+variables → Actions → Variables) named `VITE_FAUCET_MULTIPLIER` and `VITE_ENABLE_BURN`.
 
+## Layout
+
+```
+src/
+  App.vue                    page shell: header, connect hero or dashboard
+  config/network.ts          gateways, multiplier, fee, feature flags
+  config/tokens.ts           GALA token keys
+  composables/useWallet.ts   MetaMask session (lazy-loads @gala-chain/connect)
+  composables/useBalances.ts shared balance state for both networks
+  lib/gateway.ts             FetchBalances / signed submits and error handling
+  lib/address.ts             recipient parsing and EIP-55 checksums
+  lib/format.ts              amount formatting and input sanitizing
+  components/                BalanceCard, ActionPanel, TransferForm, BurnForm, …
+```
